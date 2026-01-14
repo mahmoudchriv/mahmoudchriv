@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>صندوق العائلة</title>
+    <link rel="stylesheet" href="assets/style.css">
+    <style>
+        /* تعديلات للغة العربية */
+        body { direction: rtl; text-align: right; }
+        .logo-icon { transform: scaleX(-1); } /* لعكس الرمز إذا لزم */
+        .forgot-pin, .signup-link { text-align: left; }
+        .phone-input { direction: ltr; text-align: left; }
+    </style>
+</head>
+<body>
+    <!-- قسم تسجيل الدخول -->
+    <div id="loginSection" class="container">
+        <div class="logo">
+            <div class="logo-icon">🔐</div>
+            <h1>مرحباً بك</h1>
+            <p class="subtitle">سجل الدخول إلى حسابك</p>
+        </div>
+
+        <div class="input-group">
+            <label for="phone">رقم الجوال</label>
+            <input 
+                type="tel" 
+                id="phone" 
+                class="phone-input" 
+                placeholder=""
+                maxlength="8"
+                inputmode="numeric"
+                autocomplete="tel"
+            >
+            <div class="error-message" id="phone-error">يرجى إدخال رقم جوال موريتاني صالح (8 أرقام)</div>
+        </div>
+
+        <div class="input-group">
+            <label> الرقم السري </label>
+            <div class="pin-container" dir="ltr" style="direction: ltr; text-align: left;">
+                <input type="password" class="pin-input" maxlength="1" data-index="0" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+                <input type="password" class="pin-input" maxlength="1" data-index="1" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+                <input type="password" class="pin-input" maxlength="1" data-index="2" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+                <input type="password" class="pin-input" maxlength="1" data-index="3" inputmode="numeric" pattern="[0-9]" autocomplete="off">
+            </div>
+            <div class="error-message" id="pin-error">يرجى إدخال رمز مكون من 4 أرقام</div>
+            <!-- زر نسيت الرمز مخفي مؤقتًا -->
+            <!-- <div class="forgot-pin">
+                <a href="#" onclick="alert('ستتم إضافة خاصية استعادة الرمز لاحقًا'); return false;">نسيت الرمز؟</a>
+            </div> -->
+        </div>
+
+        <button class="login-btn" id="login-btn">تسجيل الدخول</button>
+
+        <!-- رابط التسجيل مخفي لأن الإضافة عبر المشرف فقط -->
+        <!-- <div class="signup-link">
+            ليس لديك حساب؟ <a href="#" onclick="alert('يتم إنشاء الحسابات عبر المشرف'); return false;">اطلب حسابًا</a>
+        </div> -->
+    </div>
+
+    <!-- لوحة العضو (مخفي افتراضيًا) -->
+    <div id="memberSection" style="display:none; width:100%; max-width:700px; margin:auto; padding:20px;">
+        <div style="background:white; border-radius:20px; padding:30px; box-shadow:0 8px 30px rgba(0,0,0,0.12);">
+            <h2 style="text-align:center; color:#4361ee; margin-bottom:20px;">مرحباً، <span id="memberName"></span>!</h2>
+            <div id="monthsGrid" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(50px,1fr)); gap:12px; margin-top:20px;"></div>
+            <button onclick="logout()" style="width:100%; padding:14px; background:#6c757d; color:white; border:none; border-radius:10px; margin-top:20px; cursor:pointer;">تسجيل الخروج</button>
+        </div>
+    </div>
+
+    <script src="assets/script.js"></script>
+    <script>
+        const phoneInput = document.getElementById('phone');
+        const pinInputs = document.querySelectorAll('.pin-input');
+        const loginBtn = document.getElementById('login-btn');
+        const phoneError = document.getElementById('phone-error');
+        const pinError = document.getElementById('pin-error');
+        const loginSection = document.getElementById('loginSection');
+        const memberSection = document.getElementById('memberSection');
+
+        // إزالة تنسيق الهاتف الدولي (نستخدم 8 أرقام مباشرة)
+        phoneInput.addEventListener('input', (e) => {
+            e.target.value = e.target.value.replace(/[^0-9]/g, '').slice(0, 8);
+            phoneError.classList.remove('show');
+        });
+
+        // معالجة مدخلات الرمز
+        pinInputs.forEach((input, idx) => {
+            input.addEventListener('input', (e) => {
+                const val = e.target.value;
+                if (val && /^\d$/.test(val)) {
+                    input.classList.add('filled');
+                    if (idx < 3) pinInputs[idx + 1].focus();
+                } else if (!val) {
+                    input.classList.remove('filled');
+                }
+                pinError.classList.remove('show');
+            });
+
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Backspace' && !input.value && idx > 0) {
+                    pinInputs[idx - 1].focus();
+                }
+            });
+
+            input.addEventListener('paste', (e) => {
+                e.preventDefault();
+                const paste = e.clipboardData.getData('text').replace(/\D/g, '');
+                for (let i = 0; i < Math.min(paste.length, 4 - idx); i++) {
+                    if (pinInputs[idx + i]) {
+                        pinInputs[idx + i].value = paste[i];
+                        pinInputs[idx + i].classList.add('filled');
+                    }
+                }
+                const nextEmpty = Array.from(pinInputs).findIndex(inp => !inp.value);
+                if (nextEmpty !== -1) pinInputs[nextEmpty].focus();
+            });
+        });
+
+        // زر الدخول
+        loginBtn.addEventListener('click', () => {
+            let valid = true;
+            
+            const phone = phoneInput.value.trim();
+            if (!/^[234]\d{7}$/.test(phone)) {
+                phoneError.classList.add('show');
+                valid = false;
+            }
+            
+            const pin = Array.from(pinInputs).map(inp => inp.value).join('');
+            if (pin.length !== 4 || !/^\d{4}$/.test(pin)) {
+                pinError.classList.add('show');
+                valid = false;
+            }
+            
+            if (valid) {
+                loginBtn.textContent = 'جاري الدخول...';
+                loginBtn.disabled = true;
+                
+                fetch(`${API_URL}?action=login&phone=${encodeURIComponent(phone)}&password=${encodeURIComponent(pin)}`)
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.success) {
+                            currentUser = { ...data, phone };
+                            localStorage.setItem('familyFundUser', JSON.stringify(currentUser));
+                            
+                            if (data.role === 'admin') {
+                                window.location.href = 'admin.html';
+                            } else {
+                                document.getElementById('memberName').textContent = data.name;
+                                loadPayments();
+                                loginSection.style.display = 'none';
+                                memberSection.style.display = 'block';
+                            }
+                        } else {
+                            alert("رقم الجوال أو كلمة المرور غير صحيحة.");
+                        }
+                        loginBtn.textContent = 'دخول';
+                        loginBtn.disabled = false;
+                    })
+                    .catch(() => {
+                        alert("فشل الاتصال بالخادم.");
+                        loginBtn.textContent = 'دخول';
+                        loginBtn.disabled = false;
+                    });
+            }
+        });
+
+        // دعم زر Enter
+        document.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') loginBtn.click();
+        });
+
+        // تحميل حالة الدفع
+        function loadPayments() {
+            fetch(`${API_URL}?action=getPayments&phone=${encodeURIComponent(currentUser.phone)}`)
+                .then(r => r.json())
+                .then(months => {
+                    const grid = document.getElementById("monthsGrid");
+                    grid.innerHTML = '';
+                    const allMonths = ['01','02','03','04','05','06','07','08','09','10','11','12'];
+                    const paymentMap = {};
+                    months.forEach(m => {
+                        const key = m.month.split('-')[1];
+                        paymentMap[key] = parseInt(m.amount) || 0;
+                    });
+                    allMonths.forEach(m => {
+                        const amount = paymentMap[m] || 0;
+                        const isPaid = amount > 0;
+                        const text = isPaid ? amount : m;
+                        const div = document.createElement('div');
+                        div.style.height = '50px';
+                        div.style.display = 'flex';
+                        div.style.alignItems = 'center';
+                        div.style.justifyContent = 'center';
+                        div.style.borderRadius = '10px';
+                        div.style.fontWeight = 'bold';
+                        div.style.color = 'white';
+                        div.style.fontSize = '14px';
+                        div.style.backgroundColor = isPaid ? '#06d6a0' : '#ef476f';
+                        div.textContent = text;
+                        grid.appendChild(div);
+                    });
+                });
+        }
+
+        // تحقق من الجلسة عند التحميل
+        window.onload = function() {
+            const saved = JSON.parse(localStorage.getItem('familyFundUser'));
+            if (saved) {
+                currentUser = saved;
+                if (saved.role === 'admin') {
+                    window.location.href = 'admin.html';
+                } else {
+                    document.getElementById('memberName').textContent = saved.name;
+                    loadPayments();
+                    loginSection.style.display = 'none';
+                    memberSection.style.display = 'block';
+                }
+            }
+        };
+    </script>
+</body>
+</html>

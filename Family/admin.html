@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>لوحة المشرف - صندوق العائلة</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h2>لوحة تحكم المشرف</h2>
+      <button class="btn btn-outline" onclick="logout()" style="margin-bottom: 20px;">تسجيل الخروج</button>
+      
+      <h3>إضافة عضو جديد</h3>
+      <div id="adminAlert" class="alert"></div>
+      <input type="text" id="newName" placeholder="الاسم الكامل" style="margin-bottom: 10px;" />
+      <input type="tel" id="newPhone" placeholder="رقم الجوال (8 أرقام)" maxlength="8" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,8)" style="margin-bottom: 10px;" />
+      <input type="text" id="newPassword" placeholder="كلمة المرور (4 أرقام)" maxlength="4" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,4)" style="margin-bottom: 10px;" />
+      <select id="newRole" style="width:100%; padding:10px; margin-bottom:15px; direction:ltr;">
+        <option value="member">عضو عادي</option>
+        <option value="admin">مشرف</option>
+      </select>
+      <button class="btn" onclick="addMember()">إضافة العضو</button>
+      
+      <h3 style="margin-top: 25px;">تسجيل دفعة</h3>
+      <input type="text" id="payId" placeholder="ID العضو" style="margin-bottom: 10px;" />
+      <input type="text" id="payMonth" placeholder="الشهر (مثال: 2026-01)" style="margin-bottom: 10px;" />
+      <input type="number" id="payAmount" placeholder="المبلغ (أوقية)" min="0" style="margin-bottom: 15px;" />
+      <button class="btn btn-success" onclick="markPaid()">تأكيد الدفع</button>
+    </div>
+  </div>
+
+  <footer>
+    &copy; 2026 صندوق العائلة
+  </footer>
+
+  <script src="assets/script.js"></script>
+  <script>
+    // تحقق من الصلاحية عند التحميل
+    document.addEventListener('DOMContentLoaded', function() {
+      const user = JSON.parse(localStorage.getItem('familyFundUser'));
+      if (!user || user.role !== 'admin') {
+        alert("ليس لديك صلاحية الوصول إلى لوحة المشرف.");
+        window.location.href = 'index.html';
+      }
+    });
+
+    function addMember() {
+      const name = document.getElementById("newName").value.trim();
+      const phone = document.getElementById("newPhone").value.trim();
+      const password = document.getElementById("newPassword").value.trim();
+      const role = document.getElementById("newRole").value;
+
+      if (!name) return showAlert('adminAlert', 'يرجى إدخال الاسم', true);
+      if (!/^[234]\d{7}$/.test(phone)) return showAlert('adminAlert', 'رقم الجوال غير صالح', true);
+      if (!/^\d{4}$/.test(password)) return showAlert('adminAlert', 'كلمة المرور يجب أن تكون 4 أرقام', true);
+
+      fetch(`${API_URL}?action=addMember&name=${encodeURIComponent(name)}&phone=${encodeURIComponent(phone)}&password=${encodeURIComponent(password)}&role=${role}`)
+        .then(r => r.json())
+        .then(data => {
+          if (data.success) {
+            showAlert('adminAlert', 'تمت إضافة العضو بنجاح!', false);
+            document.getElementById("newName").value = '';
+            document.getElementById("newPhone").value = '';
+            document.getElementById("newPassword").value = '';
+          } else {
+            showAlert('adminAlert', 'حدث خطأ أثناء الإضافة', true);
+          }
+        });
+    }
+
+    function markPaid() {
+      const id = document.getElementById("payId").value.trim();
+      const month = document.getElementById("payMonth").value.trim();
+      const amount = document.getElementById("payAmount").value.trim() || 0;
+
+      if (!id || !month) return showAlert('adminAlert', 'يرجى إدخال ID العضو والشهر', true);
+
+      fetch(`${API_URL}?action=markPaid&memberId=${id}&month=${month}&amount=${amount}`)
+        .then(r => r.json())
+        .then(data => {
+          if (data.success) {
+            showAlert('adminAlert', `تم تسجيل دفعة ${amount} أوقية!`, false);
+            document.getElementById("payId").value = '';
+            document.getElementById("payMonth").value = '';
+            document.getElementById("payAmount").value = '';
+          } else {
+            showAlert('adminAlert', 'فشل تسجيل الدفعة', true);
+          }
+        });
+    }
+  </script>
+</body>
+</html>
